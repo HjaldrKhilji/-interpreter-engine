@@ -38,24 +38,24 @@ namespace look_up_namespace {
     constexpr auto index_data{get_initial_initializer<Type>()};
 
     template < typename Type >
-    consteval const std::meta::info& get_meta_obj(const std::size_t index) {
+    consteval const std::meta::info get_meta_obj(const std::size_t index) {
         return index_data<Type>.at(index);
     }
 
-
+    template<typename Type>
     using Type_map=std::flat_map<std::string_view, std::meta::info, std::less<std::string_view>,
     std::inplace_vector<std::string_view, index_data<Type>.size()>,
     std::inplace_vector<std::meta::info, index_data<Type>.size()>   >;
     template <typename Type >
-    consteval Type_map get_map_initializer() {
-        Type_map result;
+    consteval Type_map<Type> get_map_initializer() {
+        Type_map<Type> result;
         std::ranges::for_each(index_data<Type>, [&result](auto& elem){
             result[std::meta::identifier_of(elem)]=elem;
         });
         return result;
     }
     template <typename Type >
-    constexpr Type_map look_up_data{get_map_initializer<Type>()};
+    constexpr Type_map<Type> look_up_data{get_map_initializer<Type>()};
 
     template < typename Type >
     consteval const std::meta::info get_meta_obj(const std::string & name) {
@@ -223,8 +223,10 @@ namespace storage {
                     else{
                         std::size_t i=0;
                         template for(constexpr auto& x: look_up_namespace::index_data<T>){
-                            if(i==func_index){
-                                (arg->[:x:])();
+                            if constexpr (std::meta::is_function(x)) {
+                                if(i==func_index){
+                                    (arg->[:x:])();
+                                }
                             }
                             i++;
                         }
@@ -244,8 +246,10 @@ namespace storage {
                     else{
                         std::size_t i=0;
                         template for(constexpr auto& x: look_up_namespace::index_data<T>){
-                            if(i==func_index){
-                                (arg->[:x:])(*arg_2);
+                            if constexpr (std::meta::is_function(x)) {
+                                if(i==func_index){
+                                    (arg->[:x:])(*arg_2);
+                                }
                             }
                             i++;
                         }
@@ -264,8 +268,10 @@ namespace storage {
                     }
                     else{
                         template for(constexpr auto& x: look_up_namespace::index_data<T>){
-                            if(std::meta::identifier_of(x)==func_name){
-                                (arg->[:x:])();
+                            if constexpr (std::meta::is_function(x)) {
+                                if(std::meta::identifier_of(x)==func_name){
+                                    (arg->[:x:])();
+                                }
                             }
                         }
                     }
@@ -284,8 +290,10 @@ namespace storage {
                     }
                     else{
                         template for(constexpr auto& x: look_up_namespace::index_data<T>){
-                            if(std::meta::identifier_of(x)==func_name){
-                                (arg->[:x:])(*arg_2);
+                            if constexpr (std::meta::is_function(x)) {
+                                if(std::meta::identifier_of(x)==func_name){
+                                    (arg->[:x:])(*arg_2);
+                                }
                             }
                         }
                     }
