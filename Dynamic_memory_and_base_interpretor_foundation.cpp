@@ -27,7 +27,7 @@
 #include <print>
 
 namespace look_up_namespace {
-
+    
     template <typename Type>
     consteval auto get_initial_initializer() {
         return std::define_static_array(std::meta::nonstatic_data_members_of(
@@ -36,12 +36,12 @@ namespace look_up_namespace {
     }
     template <typename Type >
     constexpr auto index_data{get_initial_initializer<Type>()};
-
+    
     template < typename Type >
     consteval const std::meta::info get_meta_obj(const std::size_t index) {
         return index_data<Type>.at(index);
     }
-
+    
     template<typename Type>
     using Type_map=std::flat_map<std::string_view, std::meta::info, std::less<std::string_view>,
     std::inplace_vector<std::string_view, index_data<Type>.size()>,
@@ -56,9 +56,9 @@ namespace look_up_namespace {
     }
     template <typename Type >
     constexpr Type_map<Type> look_up_data{get_map_initializer<Type>()};
-
+    
     template < typename Type >
-    consteval const std::meta::info get_meta_obj(const std::string & name) {
+    consteval std::meta::info get_meta_obj(const std::string_view name) {
         return look_up_data<Type>.at(name);
     }
 };
@@ -195,9 +195,9 @@ namespace storage {
         dynamic_book_keeper_map {
             std::from_range, book_keeper_map
         } {
-
+            
         }
-
+        
         constexpr value_type get_at_index(std::size_t index) {
             return book_keeper.at(index);
         }
@@ -235,7 +235,7 @@ namespace storage {
                 dynamic_book_keeping.at(obj_index)
             );
         }
-
+        
         constexpr void binary_op(std::size_t obj_index, std::size_t obj_2_index, std::size_t func_index) {
             std::visit(
                 [func_index](auto arg, auto arg_2) {
@@ -260,11 +260,12 @@ namespace storage {
             );
         }
         constexpr void call_func(std::size_t obj_index, const std::string & func_name) {
+            constexpr std::string_view sv = func_name;
             std::visit(
-                [&func_name](auto arg) {
+                [&func_name, sv](auto arg) {
                     using T = std::remove_cvref_t<decltype(*arg)>;
                     if consteval{
-                        (arg->[:look_up_namespace::get_meta_obj<T>(func_name):])();
+                        (arg->[:look_up_namespace::get_meta_obj<T>(sv):])();
                     }
                     else{
                         template for(constexpr auto& x: look_up_namespace::index_data<T>){
@@ -279,14 +280,15 @@ namespace storage {
                 dynamic_book_keeping.at(obj_index)
             );
         }
-
-
+        
+        
         constexpr void binary_op(std::size_t obj_index, std::size_t obj_2_index, const std::string & func_name) {
+            constexpr std::string_view sv = func_name;
             std::visit(
-                [&func_name](auto arg, auto arg_2) {
+                [&func_name, sv](auto arg, auto arg_2) {
                     using T = std::remove_cvref_t<decltype(*arg)>;
                     if consteval{
-                        (arg->[:look_up_namespace::get_meta_obj<T>(func_name):])(*arg_2);
+                        (arg->[:look_up_namespace::get_meta_obj<T>(sv):])(*arg_2);
                     }
                     else{
                         template for(constexpr auto& x: look_up_namespace::index_data<T>){
@@ -302,7 +304,7 @@ namespace storage {
                        dynamic_book_keeping.at(obj_2_index)
             );
         }
-
+        
         template < typename T >
         constexpr void add_new_obj(T & input_stream, std::size_t type_index, const std::string & key) {
             template
@@ -317,7 +319,7 @@ namespace storage {
                 }
                 index++;
             }
-
+            
         }
         constexpr void dynamic_update_name_of_obj(const std::string & old_name, const std::string & name) {
             auto it = dynamic_book_keeper_map.find(old_name);
