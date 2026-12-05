@@ -25,35 +25,38 @@
 #include<inplace_vector>
 
 namespace look_up_namespace {
-    //GCC implementations as of writing in 28 NOV are allergic to certian pieces of reflection related code, hence the following "abnormal "structure to overcome that allergy:
+
     template <typename Type>
     consteval auto get_initial_initializer() {
         return std::define_static_array(std::meta::nonstatic_data_members_of(
             std::meta::dealias(^^Type), std::meta::access_context::unchecked()
         ));
     }
-
+    template <typename Type >
+    constexpr auto index_data{get_initial_initializer<Type>()};
 
     template < typename Type >
     consteval const std::meta::info& get_meta_obj(const std::size_t index) {
-        static constexpr auto index_data{get_initial_initializer<Type>()};
-        return index_data.at(index);
+        return index_data<Type>.at(index);
     }
-    //not a usable optmization for compile time operations as of 28 November 2026, though its not just about optimizations, its also about having the ability to be able to change names of symbols for example assign + name to a name +, since the flat_map is fine, i could do it,but I cant show the optimizations or the extra possible feature as of now, sadly :(.
-    // template <typename Type>
-    // consteval std::flat_map<std::string_view, std::meta::info> get_map_initializer() {
-    //     std::flat_map<std::string_view, std::meta::info> result;
-    //     std::ranges::for_each(get_initial_initializer<Type>(), [&result](auto& elem){
-    //         result[std::meta::identifier_of(elem)]=elem;
-    //     });
-    //     return result;
-    // }
-    // template < typename Type >
-    // consteval const std::meta::info get_meta_obj(const std::string & name) {
-    //     //cant make it static sadly due to gcc allergies again:
-    //     auto look_up_data{get_map_initializer<Type>()};
-    //     return look_up_data.at(name);
-    // }
+
+
+
+    template <typename Type >
+    consteval std::flat_map<std::string_view, std::meta::info> get_map_initializer() {
+        std::flat_map<std::string_view, std::meta::info> result;
+        std::ranges::for_each(index_data, [&result](auto& elem){
+            result[std::meta::identifier_of(elem)]=elem;
+        });
+        return result;
+    }
+    template <typename Type >
+    constexpr auto look_up_data{get_map_initializer<Type>()};
+
+    template < typename Type >
+    consteval const std::meta::info get_meta_obj(const std::string & name) {
+        return look_up_data<Type>.at(name);
+    }
 };
 namespace storage {
     template < template < std::size_t N, typename... > class F, std::size_t N,
@@ -209,13 +212,13 @@ namespace storage {
         constexpr void call_func(std::size_t obj_index, std::size_t func_index) {
             std::visit(
                 [func_index](auto arg) {
+                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(arg)>>;
                     if consteval{
-                        ((*arg).[:look_up_namespace::get_meta_obj<decltype(*arg)>(func_index):])();
+                        ((*arg).[:look_up_namespace::get_meta_obj<T>(func_index):])();
                     }
                     else{
-                        static constexpr auto index_data{look_up_namespace::get_initial_initializer<decltype(arg)>()};
                         std::size_t i=0;
-                        template for(auto& x: index_data){
+                        template for(constexpr auto& x: look_up_namespace::index_data){
                             if(i==func_index){
                                 (*arg.[:x:])();
                             }
@@ -230,13 +233,13 @@ namespace storage {
         constexpr void binary_op(std::size_t obj_index, std::size_t obj_2_index, std::size_t func_index) {
             std::visit(
                 [func_index](auto arg, auto arg_2) {
+                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(arg)>>;
                     if consteval{
-                        ((*arg).[:look_up_namespace::get_meta_obj<decltype(*arg)>(func_index):])();
+                        ((*arg).[:look_up_namespace::get_meta_obj<T>(func_index):])();
                     }
                     else{
-                        static constexpr auto index_data{look_up_namespace::get_initial_initializer<decltype(arg)>()};
                         std::size_t i=0;
-                        template for(auto& x: index_data){
+                        template for(constexpr auto& x: look_up_namespace::index_data){
                             if(i==func_index){
                                 (*arg.[:x:])(*arg_2);
                             }
@@ -251,11 +254,15 @@ namespace storage {
         constexpr void call_func(std::size_t obj_index, const std::string & func_name) {
             std::visit(
                 [&func_name](auto arg) {
-                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(arg)>>;
-                    static constexpr auto index_data{look_up_namespace::get_initial_initializer<T>()};
-                    template for(constexpr auto x: index_data){
-                        if(std::meta::identifier_of(x)==func_name){
-                            (*arg.[:x:])();
+                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(*arg)>>;
+                    if consteval{
+                        ((*arg).[:look_up_namespace::get_meta_obj<T>(func_name):])();
+                    }
+                    else{
+                        template for(constexpr auto& x: look_up_namespace::index_data){
+                            if(std::meta::identifier_of(x)==func_name){
+                                (*arg.[:x:])();
+                            }
                         }
                     }
                 },
@@ -267,15 +274,20 @@ namespace storage {
         constexpr void binary_op(std::size_t obj_index, std::size_t obj_2_index, const std::string & func_name) {
             std::visit(
                 [&func_name](auto arg, auto arg_2) {
-                    static constexpr auto index_data{look_up_namespace::get_initial_initializer<decltype(arg)>()};
-                    template for(auto& x: index_data){
-                        if(std::meta::identifier_of(x)==func_name){
-                            (*arg.[:x:])(*arg_2);
+                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(*arg)>>;
+                    if consteval{
+                        ((*arg).[:look_up_namespace::get_meta_obj<T>(func_name):])(*arg_2);
+                    }
+                    else{
+                        template for(constexpr auto& x: look_up_namespace::index_data){
+                            if(std::meta::identifier_of(x)==func_name){
+                                (*arg.[:x:])(*arg_2);
+                            }
                         }
                     }
                 },
                 dynamic_book_keeping.at(obj_index),
-                dynamic_book_keeping.at(obj_2_index)
+                       dynamic_book_keeping.at(obj_2_index)
             );
         }
 
