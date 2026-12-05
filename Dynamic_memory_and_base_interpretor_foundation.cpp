@@ -24,6 +24,8 @@
 
 #include<inplace_vector>
 
+#include <print>
+
 namespace look_up_namespace {
 
     template <typename Type>
@@ -41,17 +43,19 @@ namespace look_up_namespace {
     }
 
 
-
+    using Type_map=std::flat_map<std::string_view, std::meta::info, std::less<std::string_view>,
+    std::inplace_vector<std::string_view, index_data<Type>.size()>,
+    std::inplace_vector<std::meta::info, index_data<Type>.size()>   >;
     template <typename Type >
-    consteval std::flat_map<std::string_view, std::meta::info> get_map_initializer() {
-        std::flat_map<std::string_view, std::meta::info> result;
+    consteval Type_map get_map_initializer() {
+        Type_map result;
         std::ranges::for_each(index_data<Type>, [&result](auto& elem){
             result[std::meta::identifier_of(elem)]=elem;
         });
         return result;
     }
     template <typename Type >
-    constexpr auto look_up_data{get_map_initializer<Type>()};
+    constexpr Type_map look_up_data{get_map_initializer<Type>()};
 
     template < typename Type >
     consteval const std::meta::info get_meta_obj(const std::string & name) {
@@ -352,7 +356,7 @@ namespace storage {
 struct A{
     std::string inner;
     void print(){
-        std::print("{}", inner);
+        std::cout<<inner<<std::endl;
     }
 };
 int main() {
