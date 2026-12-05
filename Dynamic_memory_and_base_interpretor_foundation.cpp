@@ -45,7 +45,7 @@ namespace look_up_namespace {
     template <typename Type >
     consteval std::flat_map<std::string_view, std::meta::info> get_map_initializer() {
         std::flat_map<std::string_view, std::meta::info> result;
-        std::ranges::for_each(index_data, [&result](auto& elem){
+        std::ranges::for_each(index_data<Type>, [&result](auto& elem){
             result[std::meta::identifier_of(elem)]=elem;
         });
         return result;
@@ -212,15 +212,15 @@ namespace storage {
         constexpr void call_func(std::size_t obj_index, std::size_t func_index) {
             std::visit(
                 [func_index](auto arg) {
-                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(arg)>>;
+                    using T = std::remove_cvref_t<decltype(*arg)>;
                     if consteval{
-                        ((*arg).[:look_up_namespace::get_meta_obj<T>(func_index):])();
+                        (arg->[:look_up_namespace::get_meta_obj<T>(func_index):])();
                     }
                     else{
                         std::size_t i=0;
-                        template for(constexpr auto& x: look_up_namespace::index_data){
+                        template for(constexpr auto& x: look_up_namespace::index_data<T>){
                             if(i==func_index){
-                                (*arg.[:x:])();
+                                (arg->[:x:])();
                             }
                             i++;
                         }
@@ -233,15 +233,15 @@ namespace storage {
         constexpr void binary_op(std::size_t obj_index, std::size_t obj_2_index, std::size_t func_index) {
             std::visit(
                 [func_index](auto arg, auto arg_2) {
-                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(arg)>>;
+                    using T = std::remove_cvref_t<decltype(*arg)>;
                     if consteval{
-                        ((*arg).[:look_up_namespace::get_meta_obj<T>(func_index):])();
+                        (arg->[:look_up_namespace::get_meta_obj<T>(func_index):])(*arg_2);
                     }
                     else{
                         std::size_t i=0;
-                        template for(constexpr auto& x: look_up_namespace::index_data){
+                        template for(constexpr auto& x: look_up_namespace::index_data<T>){
                             if(i==func_index){
-                                (*arg.[:x:])(*arg_2);
+                                (arg->[:x:])(*arg_2);
                             }
                             i++;
                         }
@@ -254,14 +254,14 @@ namespace storage {
         constexpr void call_func(std::size_t obj_index, const std::string & func_name) {
             std::visit(
                 [&func_name](auto arg) {
-                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(*arg)>>;
+                    using T = std::remove_cvref_t<decltype(*arg)>;
                     if consteval{
-                        ((*arg).[:look_up_namespace::get_meta_obj<T>(func_name):])();
+                        (arg->[:look_up_namespace::get_meta_obj<T>(func_name):])();
                     }
                     else{
-                        template for(constexpr auto& x: look_up_namespace::index_data){
+                        template for(constexpr auto& x: look_up_namespace::index_data<T>){
                             if(std::meta::identifier_of(x)==func_name){
-                                (*arg.[:x:])();
+                                (arg->[:x:])();
                             }
                         }
                     }
@@ -274,14 +274,14 @@ namespace storage {
         constexpr void binary_op(std::size_t obj_index, std::size_t obj_2_index, const std::string & func_name) {
             std::visit(
                 [&func_name](auto arg, auto arg_2) {
-                    using T = std::remove_pointer_t<std::remove_cvref_t<decltype(*arg)>>;
+                    using T = std::remove_cvref_t<decltype(*arg)>;
                     if consteval{
-                        ((*arg).[:look_up_namespace::get_meta_obj<T>(func_name):])(*arg_2);
+                        (arg->[:look_up_namespace::get_meta_obj<T>(func_name):])(*arg_2);
                     }
                     else{
-                        template for(constexpr auto& x: look_up_namespace::index_data){
+                        template for(constexpr auto& x: look_up_namespace::index_data<T>){
                             if(std::meta::identifier_of(x)==func_name){
-                                (*arg.[:x:])(*arg_2);
+                                (arg->[:x:])(*arg_2);
                             }
                         }
                     }
@@ -349,15 +349,21 @@ namespace storage {
         }
     };
 };
+struct A{
+    std::string inner;
+    void print(){
+        std::print("{}", inner);
+    }
+};
 int main() {
     //testing each interface:
     storage::runtime_indexed_tuples obj {
-        std::tuple < std::string, std::string > {
+        std::tuple < A, A > {
             "a1",
             "a2"
         }, {}
     };
     std::cout<<decltype(obj)::get_type_index("string");
-    obj.call_func(0, std::string{2});
+    obj.call_func(0, std::string{"print"});
     return 0;
 }
